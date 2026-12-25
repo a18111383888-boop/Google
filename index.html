@@ -242,6 +242,7 @@ tr:hover { background: var(--card-hover); }
 <div class="app">
   <header>
     <h1>创造汽机门市管理系统</h1>
+    <div id="user-info" style="font-size:0.85rem;color:#86868b"></div>
     <nav>
       <button class="active" data-section="dashboard">总览</button>
       <button data-section="phones">手机库存</button>
@@ -268,6 +269,10 @@ tr:hover { background: var(--card-hover); }
   <!-- Dashboard -->
   <section id="dashboard" class="section active">
     <div class="cards" id="dash-cards"></div>
+    <div class="card" style="margin-bottom:16px">
+      <h3 style="margin-bottom:12px">修改日志</h3>
+      <div id="change-log"></div>
+    </div>
     <div class="card">
       <h3 style="margin-bottom:12px">最近手机</h3>
       <div id="recent-phones"></div>
@@ -297,7 +302,7 @@ tr:hover { background: var(--card-hover); }
       <table id="phones-table">
         <thead>
           <tr>
-            <th>日期</th><th>型号</th><th>序列号</th><th>内存</th><th>颜色</th><th>收价</th><th>卖价</th><th>利润</th><th>状态</th><th>操作</th>
+            <th>日期</th><th>型号</th><th>序列号</th><th>内存</th><th>颜色</th><th>收价</th><th>卖价</th><th>利润</th><th>状态</th><th>最后修改</th><th>操作</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -341,7 +346,7 @@ tr:hover { background: var(--card-hover); }
       <table id="exp-table">
         <thead>
           <tr>
-            <th>类型</th><th>名称</th><th>金额</th><th>数量</th><th>合计</th><th>状态</th><th>付款人</th><th>操作</th>
+            <th>类型</th><th>名称</th><th>金额</th><th>数量</th><th>合计</th><th>状态</th><th>付款人</th><th>最后修改</th><th>操作</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -369,6 +374,32 @@ tr:hover { background: var(--card-hover); }
 </div>
 
 <!-- Phone Modal -->
+<!-- Log Detail Modal -->
+<div class="modal" id="log-detail-modal">
+  <div class="modal-content">
+    <h2>修改前数据</h2>
+    <div id="log-detail-content" style="font-size:0.9rem;line-height:1.8"></div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal('log-detail-modal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Login Modal -->
+<div class="modal show" id="login-modal">
+  <div class="modal-content">
+    <h2>登录</h2>
+    <form onsubmit="doLogin(event)">
+      <div class="form-group"><label>用户名</label><input type="text" id="login-user" required placeholder="输入用户名"></div>
+      <div class="form-group"><label>密码</label><input type="password" id="login-pass" required placeholder="输入密码"></div>
+      <div class="modal-actions">
+        <button type="submit" class="btn">登录</button>
+      </div>
+    </form>
+    <p style="text-align:center;margin-top:12px;font-size:0.8rem;color:#86868b">请使用分配的账号密码登录</p>
+  </div>
+</div>
+
 <div class="modal" id="phone-modal">
   <div class="modal-content">
     <h2 id="phone-modal-title">新增手机</h2>
@@ -520,6 +551,72 @@ try {
 function setSyncStatus(text, color) {
   const el = document.getElementById('sync-status');
   if (el) { el.textContent = text; el.style.color = color || '#86868b'; }
+}
+
+let currentUser = localStorage.getItem('currentUser') || '';
+
+function doLogin(e) {
+  e.preventDefault();
+  const user = document.getElementById('login-user').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  // Simple auth - you can change passwords here
+  const users = { admin: '123456', 周雄: '202658', 温世麟: '147258', 钱亚飞: '456789' };
+  if (users[user] === pass) {
+    currentUser = user;
+    localStorage.setItem('currentUser', user);
+    document.getElementById('login-modal').classList.remove('show');
+    updateUserInfo();
+    renderAll();
+  } else {
+    alert('用户名或密码错误');
+  }
+}
+
+function updateUserInfo() {
+  const el = document.getElementById('user-info');
+  if (el) el.innerHTML = currentUser ? '当前用户: <span style="color:#0a84ff">' + currentUser + '</span> <button onclick="logout()" style="margin-left:8px;background:none;border:none;color:#ff453a;cursor:pointer;font-size:0.8rem">退出</button>' : '';
+}
+
+function logout() {
+  currentUser = '';
+  localStorage.removeItem('currentUser');
+  document.getElementById('login-modal').classList.add('show');
+  updateUserInfo();
+}
+
+function getModInfo() {
+  return { by: currentUser || '未知', time: new Date().toLocaleString('zh-CN') };
+}
+
+function addLog(action, detail, beforeData) {
+  if (!data.logs) data.logs = [];
+  data.logs.unshift({
+    id: Date.now(),
+    time: new Date().toLocaleString('zh-CN'),
+    user: currentUser || '未知',
+    action: action,
+    detail: detail,
+    before: beforeData || null
+  });
+  if (data.logs.length > 100) data.logs = data.logs.slice(0, 100);
+}
+
+function showLogDetail(logId) {
+  const log = (data.logs || []).find(l => l.id === logId);
+  if (!log || !log.before) { alert('无详情数据'); return; }
+  const b = log.before;
+  let html = '<div style="background:#2c2c2e;padding:16px;border-radius:12px">';
+  html += '<div style="margin-bottom:8px;color:#86868b">操作: ' + log.action + '</div>';
+  html += '<div style="margin-bottom:8px;color:#86868b">时间: ' + log.time + '</div>';
+  html += '<div style="margin-bottom:12px;color:#0a84ff">操作人: ' + log.user + '</div>';
+  html += '<div style="border-top:1px solid #444;padding-top:12px">';
+  for (const [k, v] of Object.entries(b)) {
+    if (k === 'lastBy' || k === 'lastTime' || k === 'id') continue;
+    html += '<div><span style="color:#86868b">' + k + ':</span> ' + (v ?? '-') + '</div>';
+  }
+  html += '</div></div>';
+  document.getElementById('log-detail-content').innerHTML = html;
+  openModal('log-detail-modal');
 }
 
 let data = loadData();
@@ -777,6 +874,19 @@ function calcStats() {
 }
 
 // ========== Render ==========
+function renderLog() {
+  const el = document.getElementById('change-log');
+  if (!el) return;
+  const logs = data.logs || [];
+  if (!logs.length) {
+    el.innerHTML = '<div class="empty">暂无修改记录</div>';
+    return;
+  }
+  el.innerHTML = '<table style="font-size:0.85rem"><thead><tr><th>时间</th><th>用户</th><th>操作</th><th>内容</th><th></th></tr></thead><tbody>' +
+    logs.slice(0, 20).map(l => `<tr><td>${l.time}</td><td style="color:#0a84ff">${l.user}</td><td>${l.action}</td><td>${l.detail}</td><td>${l.before ? '<button class="btn secondary" style="padding:4px 8px;font-size:0.75rem" onclick="showLogDetail('+l.id+')">详情</button>' : ''}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+
 function renderDashboard() {
   const s = calcStats();
   document.getElementById('dash-cards').innerHTML = `
@@ -845,6 +955,7 @@ function renderPhones() {
       <td>${p.sell ? '¥'+p.sell : '—'}</td>
       <td class="${profitClass}">${profit}</td>
       <td><span class="badge ${p.status==='已售'?'sold':'in'}">${p.status}</span></td>
+      <td style="font-size:0.7rem;color:#86868b;line-height:1.3">${p.lastBy||'-'}<br>${p.lastTime||''}</td>
       <td>
         <button class="btn secondary" style="padding:4px 8px;font-size:0.8rem" onclick="editPhone(${p.id})">编辑</button>
         <button class="btn danger" style="padding:4px 8px;font-size:0.8rem" onclick="deleteItem('phones',${p.id})">删除</button>
@@ -920,6 +1031,7 @@ function renderExpenses() {
       <td class="${typeClass}">¥${total.toFixed(2)}</td>
       <td><span class="badge ${e.paid==='已付'?'paid':'unpaid'}">${e.paid||'已付'}</span></td>
       <td>${e.payer||''}</td>
+      <td style="font-size:0.7rem;color:#86868b;line-height:1.3">${e.lastBy||'-'}<br>${e.lastTime||''}</td>
       <td>
         <button class="btn secondary" style="padding:4px 8px;font-size:0.8rem" onclick="editExp(${e.id})">编辑</button>
         <button class="btn danger" style="padding:4px 8px;font-size:0.8rem" onclick="deleteItem('expenses',${e.id})">删除</button>
@@ -953,6 +1065,7 @@ function renderInvestments() {
 }
 
 function renderAll() {
+  renderLog();
   renderDashboard();
   renderPhones();
   renderAccessories();
@@ -1038,6 +1151,7 @@ document.getElementById('phone-form').addEventListener('submit', e => {
   const sell = sellVal ? parseFloat(sellVal) : null;
   // 填了卖价就自动视为已售，本金回归公款
   const status = sell ? '已售' : document.getElementById('phone-status').value;
+  const mod = getModInfo();
   const item = {
     date: document.getElementById('phone-date').value,
     model: document.getElementById('phone-model').value,
@@ -1046,25 +1160,34 @@ document.getElementById('phone-form').addEventListener('submit', e => {
     color: document.getElementById('phone-color').value,
     buy: parseFloat(document.getElementById('phone-buy').value) || 0,
     sell: sell,
-    status: status
+    status: status,
+    lastBy: mod.by,
+    lastTime: mod.time
   };
+  const action = id ? '编辑手机' : '新增手机';
+  let beforeData = null;
   if (id) {
     const idx = data.phones.findIndex(p => p.id == id);
+    beforeData = { ...data.phones[idx] };
     data.phones[idx] = { ...data.phones[idx], ...item };
   } else {
     data.phones.push({ id: nextId('phones'), ...item });
   }
+  addLog(action, item.model + ' ¥' + item.buy, beforeData);
   saveData(); renderAll(); closeModal('phone-modal');
 });
 
 document.getElementById('acc-form').addEventListener('submit', e => {
   e.preventDefault();
   const id = document.getElementById('acc-id').value;
+  const mod = getModInfo();
   const item = {
     brand: document.getElementById('acc-brand').value,
     name: document.getElementById('acc-name').value,
     cost: parseFloat(document.getElementById('acc-cost').value) || 0,
-    qty: parseInt(document.getElementById('acc-qty').value) || 1
+    qty: parseInt(document.getElementById('acc-qty').value) || 1,
+    lastBy: mod.by,
+    lastTime: mod.time
   };
   if (id) {
     const idx = data.accessories.findIndex(a => a.id == id);
@@ -1078,6 +1201,7 @@ document.getElementById('acc-form').addEventListener('submit', e => {
 document.getElementById('exp-form').addEventListener('submit', e => {
   e.preventDefault();
   const id = document.getElementById('exp-id').value;
+  const mod = getModInfo();
   const item = {
     type: document.getElementById('exp-type').value,
     name: document.getElementById('exp-name').value,
@@ -1085,14 +1209,20 @@ document.getElementById('exp-form').addEventListener('submit', e => {
     qty: parseInt(document.getElementById('exp-qty').value) || 1,
     paid: document.getElementById('exp-paid').value,
     payer: document.getElementById('exp-payer').value,
-    reimb: document.getElementById('exp-reimb').value
+    reimb: document.getElementById('exp-reimb').value,
+    lastBy: mod.by,
+    lastTime: mod.time
   };
+  const action = id ? '编辑杂费' : '新增杂费';
+  let beforeData = null;
   if (id) {
     const idx = data.expenses.findIndex(e => e.id == id);
+    beforeData = { ...data.expenses[idx] };
     data.expenses[idx] = { ...data.expenses[idx], ...item };
   } else {
     data.expenses.push({ id: nextId('expenses'), ...item });
   }
+  addLog(action, item.name + ' ¥' + item.unit, beforeData);
   saveData(); renderAll(); closeModal('exp-modal');
 });
 
@@ -1115,7 +1245,16 @@ document.getElementById('inv-form').addEventListener('submit', e => {
 
 function deleteItem(type, id) {
   if (!confirm('确定删除？')) return;
-  data[type] = data[type].filter(item => item.id !== id);
+  const item = data[type].find(i => i.id === id);
+  let detail = '';
+  let action = '删除';
+  if (type === 'phones' && item) { action = '删除手机'; detail = item.model || ''; }
+  else if (type === 'expenses' && item) { action = '删除杂费'; detail = item.name || ''; }
+  else if (type === 'accessories' && item) { action = '删除配件'; detail = item.name || ''; }
+  else if (type === 'investments' && item) { action = '删除投入'; detail = item.purpose || ''; }
+  const beforeData = item ? { ...item } : null;
+  data[type] = data[type].filter(i => i.id !== id);
+  addLog(action, detail, beforeData);
   saveData(); renderAll();
 }
 
@@ -1379,6 +1518,10 @@ if (firebaseReady && dbRef) {
 }
 
 // Init
+if (currentUser) {
+  document.getElementById('login-modal').classList.remove('show');
+  updateUserInfo();
+}
 renderAll();
 </script>
 </body>
